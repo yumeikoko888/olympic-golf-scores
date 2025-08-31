@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>オリンピック（ゴルフ）集計ツール</title>
+<style>
+:root{
+  --bg:#0f1115;
+  --panel:#161a22;
+  --panel-2:#1c2230;
+  --accent:#7bd88f;
+  --accent-2:#8ab4f8;
+  --text:#e6e6e6;
+  --muted:#a8b0bd;
+  --danger:#ff6b6b;
+  --gold:#ffd54a;
+  --silver:#d0d6e4;
+  --bronze:#d19a66;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";}
+h1{font-size:1.3rem;margin:0 0 .4rem}
+.small{font-size:.85rem;color:var(--muted)}
+.container{max-width:1080px;margin:12px auto;padding:12px}
+.panel{background:var(--panel);border:1px solid #222a35;border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+.col{flex:1 1 280px}
+input[type="number"],input[type="text"],select,button,textarea{
+  background:var(--panel-2);border:1px solid #2a3342;color:var(--text);
+  padding:10px;border-radius:10px;font-size:1rem;outline:none;width:100%;
+}
+button{cursor:pointer;transition:.15s transform ease,.15s background-color ease}
+button:hover{transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
+.btn-primary{background:linear-gradient(180deg,var(--accent),#47c26e);border:none;color:#0b1118;font-weight:700}
+.btn-secondary{background:#273043;border-color:#3a465c}
+.btn-ghost{background:transparent;border-color:#3a465c}
+.btn-danger{background:#3b1f24;border-color:#6f2d39;color:#ffb4c2}
+.tag{display:inline-block;padding:.2rem .5rem;border-radius:.6rem;background:#263043;border:1px solid #3a465c;color:var(--muted);font-size:.8rem}
+.grid{display:grid;gap:10px}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.grid-5{grid-template-columns:180px repeat(4,1fr)}
+.grid-players{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 .4rem}
+.badge{border-radius:8px;padding:.25rem .5rem;font-weight:700}
+.badge-gold{background:rgba(255,213,74,.15);border:1px solid rgba(255,213,74,.5);color:var(--gold)}
+.badge-silver{background:rgba(208,214,228,.15);border:1px solid rgba(208,214,228,.5);color:var(--silver)}
+.badge-bronze{background:rgba(209,154,102,.15);border:1px solid rgba(209,154,102,.5);color:var(--bronze)}
+.badge-iron{background:rgba(255,107,107,.08);border:1px solid rgba(255,107,107,.45);color:var(--danger)}
+.kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;background:#1e2635;border:1px solid #33425b;border-bottom-width:3px;border-radius:8px;padding:.15rem .4rem;font-size:.85rem}
+.table{width:100%;border-collapse:separate;border-spacing:0 8px}
+th,td{text-align:left;padding:8px 10px}
+thead th{font-size:.9rem;color:var(--muted)}
+tr{background:var(--panel-2);border:1px solid #2b3445}
+tr td:first-child, tr th:first-child{border-top-left-radius:10px;border-bottom-left-radius:10px}
+tr td:last-child, tr th:last-child{border-top-right-radius:10px;border-bottom-right-radius:10px}
+.medal-btns{display:flex;flex-wrap:wrap;gap:6px}
+.pill{
+  border:1px solid #3b4660;background:#20283a;color:#cfd6e6;border-radius:999px;padding:.35rem .65rem;font-size:.9rem;cursor:pointer;
+}
+.pill[data-on="true"]{outline:2px solid var(--accent-2);box-shadow:0 0 0 2px rgba(138,180,248,.15) inset}
+.pill[data-player-color]{position:relative}
+.pill[data-player-color]:before{content:"";position:absolute;left:6px;top:50%;width:8px;height:8px;border-radius:50%;transform:translateY(-50%);background:var(--dot,#777)}
+.pill span.name{padding-left:12px}
+.footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
+.scoreboard{overflow:auto}
+.card{background:var(--panel-2);border:1px solid #2a3344;border-radius:12px;padding:10px}
+hr{border:0;border-top:1px solid #2b3445;margin:10px 0}
+/* mobile stickies */
+.sticky-actions{position:sticky;bottom:8px;z-index:10;display:flex;gap:8px;flex-wrap:wrap}
+.sticky-actions .btn{flex:1 1 160px}
+.notice{background:#1a222f;border:1px dashed #3a465c;border-radius:10px;padding:10px;color:var(--muted)}
+.flex-between{display:flex;align-items:center;justify-content:space-between}
+.total{font-weight:800;font-size:1.2rem}
+.highlight{background:linear-gradient(90deg,rgba(123,216,143,.15),rgba(138,180,248,.15));padding:.35rem .5rem;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="panel">
+    <div class="flex-between">
+      <h1>オリンピック（ショートホール）集計ツール</h1>
+      <div class="tag">v1.0</div>
+    </div>
+    <div class="small">金=グリーンオン一番、銀=カップイン一番、銅=最少パット、鉄=ワースト（例）。ルールは自由にアサインしてください。</div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title"><strong>① プレイヤー設定</strong><span class="small">2〜6名に対応</span></div>
+    <div class="row">
+      <div class="col">
+        <div class="grid grid-players" id="playersGrid"></div>
+        <div class="footer">
+          <div class="small">表示名・色は好きに変更できます。</div>
+          <div>
+            <button class="btn btn-secondary" id="addPlayer">＋ プレイヤー追加</button>
+            <button class="btn btn-ghost" id="shuffleColors">色を新しく割当</button>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="grid" style="gap:8px">
+          <label>ホール数（パー3のみ想定）
+            <input type="number" id="holeCount" min="1" max="18" value="4">
+          </label>
+          <label>スコア配点（メダル別）</label>
+          <div class="grid grid-4">
+            <label>金<input type="number" id="ptGold" value="4" step="0.5"></label>
+            <label>銀<input type="number" id="ptSilver" value="3" step="0.5"></label>
+            <label>銅<input type="number" id="ptBronze" value="2" step="0.5"></label>
+            <label>鉄<input type="number" id="ptIron" value="-1" step="0.5"></label>
+          </div>
+          <label>同点の扱い</label>
+          <div>
+            <label><input type="radio" name="tieMode" value="split" checked> 均等割り（小数OK）</label><br>
+            <label><input type="radio" name="tieMode" value="carry"> キャリーオーバー（<span class="small">金/銀/銅のみ</span>）</label><br>
+            <label><input type="radio" name="tieMode" value="full"> フルポイント（該当者全員に満額）</label>
+          </div>
+          <div class="small notice">※キャリーオーバーは <strong>金/銀/銅のみ</strong> 対応。鉄は常に均等割り。</div>
+          <div class="sticky-actions">
+            <button class="btn btn-primary" id="applySettings">設定を反映（表を再生成）</button>
+            <button class="btn btn-danger" id="resetAll">ラウンド初期化（全消去）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title"><strong>② 各ホールのメダル受賞者をタップで選択</strong><span class="small">複数選択で同点</span></div>
+    <div id="holesArea"></div>
+  </div>
+
+  <div class="panel scoreboard">
+    <div class="section-title"><strong>③ 集計結果</strong><span class="small">自動保存（ブラウザ）</span></div>
+    <div class="row">
+      <div class="col">
+        <table class="table" id="scoreTable">
+          <thead>
+            <tr>
+              <th>プレイヤー</th>
+              <th><span class="badge badge-gold">金</span></th>
+              <th><span class="badge badge-silver">銀</span></th>
+              <th><span class="badge badge-bronze">銅</span></th>
+              <th><span class="badge badge-iron">鉄</span></th>
+              <th>合計</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="col">
+        <div class="card">
+          <div class="section-title"><strong>ランキング</strong><span class="small">同点は同順位</span></div>
+          <ol id="rankingList"></ol>
+          <hr>
+          <div class="grid grid-4">
+            <div><div class="small">現在のPOT（金）</div><div id="potGold" class="highlight">0</div></div>
+            <div><div class="small">現在のPOT（銀）</div><div id="potSilver" class="highlight">0</div></div>
+            <div><div class="small">現在のPOT（銅）</div><div id="potBronze" class="highlight">0</div></div>
+            <div><div class="small">キャリー方式</div><div id="carryStatus" class="tag">均等割り</div></div>
+          </div>
+          <hr>
+          <div class="grid">
+            <button class="btn btn-secondary" id="exportCsv">CSVで保存</button>
+            <button class="btn btn-ghost" id="clearStorage">この端末の保存データ削除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="small" style="opacity:.8">
+    <p>使い方：<br>
+    1) プレイヤー名と色を設定 → 2) ホール数と配点・同点処理を設定して「設定を反映」 → 3) 各ホールの金・銀・銅・鉄をタップで選択。<br>
+    自動集計されます。1タップで全クリアしたい場合は「ラウンド初期化（全消去）」を使ってください。</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = (q,el=document)=>el.querySelector(q);
+  const $$ = (q,el=document)=>Array.from(el.querySelectorAll(q));
+  const state = {
+    players: [
+      {id:crypto.randomUUID(), name:"A", color:"#8ab4f8"},
+      {id:crypto.randomUUID(), name:"B", color:"#7bd88f"},
+      {id:crypto.randomUUID(), name:"C", color:"#f28b82"},
+      {id:crypto.randomUUID(), name:"D", color:"#fdd663"},
+    ],
+    holeCount: 4,
+    points: {gold:4,silver:3,bronze:2,iron:-1},
+    tieMode: "split", // split | carry | full
+    selections: {}, // selections[holeIndex]={ gold:[ids], silver:[ids], bronze:[ids], iron:[ids] }
+    pots: {gold:4,silver:3,bronze:2}, // current pot values for carry over
+  };
+
+  const STORAGE_KEY = "golf_olympic_v1";
+
+  function save(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+  function load(){
+    try{
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
+      if(!s) return;
+      if(s.players && Array.isArray(s.players)) state.players = s.players;
+      if(typeof s.holeCount==="number") state.holeCount = s.holeCount;
+      if(s.points) state.points = s.points;
+      if(s.tieMode) state.tieMode = s.tieMode;
+      if(s.selections) state.selections = s.selections;
+      if(s.pots) state.pots = s.pots;
+    }catch(e){ console.warn(e); }
+  }
+
+  function randomColor(){
+    const hues=[200,140,12,280,340,90,20,170,210,250];
+    const h=hues[Math.floor(Math.random()*hues.length)];
+    return `hsl(${h}deg 70% 60%)`;
+  }
+
+  function renderPlayers(){
+    const grid = $("#playersGrid");
+    grid.innerHTML = "";
+    state.players.forEach((p,i)=>{
+      const wrap = document.createElement("div");
+      wrap.className="card";
+      wrap.innerHTML = `
+        <div class="grid" style="gap:6px">
+          <label>表示名
+            <input type="text" value="${p.name}" data-id="${p.id}" data-field="name">
+          </label>
+          <label>色
+            <input type="text" value="${p.color}" data-id="${p.id}" data-field="color">
+          </label>
+          <div class="grid" style="grid-template-columns:1fr auto;gap:8px">
+            <div class="small" style="display:flex;align-items:center;gap:.5rem">
+              <span class="pill" style="--dot:${p.color};background:#1e2635;border-color:#33425b"><span class="name">${p.name}</span></span>
+              <span class="tag">プレビュー</span>
+            </div>
+            <button class="btn btn-ghost" data-id="${p.id}" data-action="remove" ${state.players.length<=2?"disabled":""}>削除</button>
+          </div>
+        </div>
+      `;
+      grid.appendChild(wrap);
+    });
+
+    grid.addEventListener("input", (e)=>{
+      const id = e.target.getAttribute("data-id");
+      const field = e.target.getAttribute("data-field");
+      const idx = state.players.findIndex(p=>p.id===id);
+      if(idx>=0){
+        state.players[idx][field] = e.target.value;
+        save(); renderHoles(); renderScore();
+      }
+    }, {once:true});
+
+    grid.addEventListener("click",(e)=>{
+      const btn = e.target.closest("button[data-action='remove']");
+      if(!btn) return;
+      const id = btn.getAttribute("data-id");
+      if(state.players.length<=2){ alert("プレイヤーは最低2名必要です。"); return; }
+      state.players = state.players.filter(p=>p.id!==id);
+      // remove from selections
+      for(const k in state.selections){
+        ["gold","silver","bronze","iron"].forEach(m=>{
+          state.selections[k][m] = state.selections[k][m].filter(pid=>pid!==id);
+        });
+      }
+      save(); renderPlayers(); renderHoles(); renderScore();
+    }, {once:true});
+  }
+
+  function applySettingsFromUI(){
+    state.holeCount = Math.max(1, Math.min(18, parseInt($("#holeCount").value||"4",10)));
+    state.points.gold = parseFloat($("#ptGold").value||"4");
+    state.points.silver = parseFloat($("#ptSilver").value||"3");
+    state.points.bronze = parseFloat($("#ptBronze").value||"2");
+    state.points.iron = parseFloat($("#ptIron").value||"-1");
+    state.tieMode = $$("input[name='tieMode']").find(x=>x.checked)?.value || "split";
+    if(state.tieMode!=="carry"){
+      // reset pots to base
+      state.pots.gold = state.points.gold;
+      state.pots.silver = state.points.silver;
+      state.pots.bronze = state.points.bronze;
+    }else{
+      // ensure at least base
+      ["gold","silver","bronze"].forEach(k=>{
+        if(!state.pots[k] || state.pots[k] < state.points[k]) state.pots[k] = state.points[k];
+      });
+    }
+    save();
+  }
+
+  function renderHoles(){
+    const area = $("#holesArea");
+    area.innerHTML = "";
+    const medals = [
+      {key:"gold",  label:"金",    cls:"badge badge-gold"},
+      {key:"silver",label:"銀",    cls:"badge badge-silver"},
+      {key:"bronze",label:"銅",    cls:"badge badge-bronze"},
+      {key:"iron",  label:"鉄",    cls:"badge badge-iron"},
+    ];
+    for(let h=1; h<=state.holeCount; h++){
+      const row = document.createElement("div");
+      row.className="panel";
+      row.innerHTML = `
+        <div class="section-title">
+          <div><strong>HOLE ${h}</strong> <span class="small">（ショート）</span></div>
+          <div class="small">複数タップ＝同点</div>
+        </div>
+        <div class="grid grid-4">
+          ${medals.map(m=>`
+            <div class="card" data-hole="${h}" data-medal="${m.key}">
+              <div class="section-title"><span class="${m.cls}">${m.label}</span><span class="tag small">配点: ${state.points[m.key]}</span></div>
+              <div class="medal-btns">
+                ${state.players.map(p=>{
+                  const sel = (state.selections[h]?.[m.key]||[]).includes(p.id);
+                  return `<button class="pill" data-player="${p.id}" data-on="${sel}" style="--dot:${p.color}"><span class="name">${p.name}</span></button>`;
+                }).join("")}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      area.appendChild(row);
+    }
+
+    area.addEventListener("click",(e)=>{
+      const pill = e.target.closest(".pill");
+      if(!pill) return;
+      const card = e.target.closest(".card");
+      const h = parseInt(card.getAttribute("data-hole"),10);
+      const medal = card.getAttribute("data-medal");
+      state.selections[h] = state.selections[h] || {gold:[],silver:[],bronze:[],iron:[]};
+
+      const pid = pill.getAttribute("data-player");
+      const arr = state.selections[h][medal];
+      const i = arr.indexOf(pid);
+      if(i>=0){ arr.splice(i,1); pill.dataset.on="false"; }
+      else    { arr.push(pid);   pill.dataset.on="true"; }
+      save();
+      computePotsUntil(h);
+      renderScore();
+      updatePotView();
+    }, {once:true});
+  }
+
+  function computePotsUntil(lastHole){
+    // recompute pots from scratch if carry mode
+    if(state.tieMode!=="carry"){
+      state.pots.gold = state.points.gold;
+      state.pots.silver = state.points.silver;
+      state.pots.bronze = state.points.bronze;
+      return;
+    }
+    const base = {...state.points};
+    const pots = {gold:base.gold,silver:base.silver,bronze:base.bronze};
+    for(let h=1; h<=state.holeCount; h++){
+      const s = state.selections[h];
+      if(!s) continue;
+      ["gold","silver","bronze"].forEach(m=>{
+        const picks = (s[m]||[]);
+        if(picks.length===0) return; // nothing selected
+        if(picks.length>1){
+          // tie -> carry over (no one gets points this hole for this medal)
+          pots[m] += base[m];
+        }else{
+          // single winner -> award pot then reset
+          pots[m] = base[m]; // reset after awarding; but to show "current" pot, we update below after full loop
+        }
+      });
+      // To show "current pot" after processing up to last selected hole we need to simulate live.
+      // We'll recompute again after loop based on actual awarded/tied sequence to set pots reflect next hole's pot.
+    }
+    // second pass to set current pots reflecting last resolution point
+    pots.gold = base.gold; pots.silver = base.silver; pots.bronze = base.bronze;
+    for(let h=1; h<=state.holeCount; h++){
+      const s = state.selections[h];
+      if(!s) continue;
+      ["gold","silver","bronze"].forEach(m=>{
+        const picks = (s[m]||[]);
+        if(picks.length===0) return;
+        if(picks.length>1){
+          pots[m] += base[m];
+        }else{
+          pots[m] = base[m];
+        }
+      });
+    }
+    state.pots = pots;
+  }
+
+  function medalPointsForHole(medal, hole){
+    const base = state.points[medal];
+    const picks = (state.selections[hole]?.[medal]||[]);
+    if(picks.length===0) return null; // not decided
+
+    // iron never carries
+    if(medal==="iron"){
+      if(picks.length>1){
+        // split negative equally
+        return base / picks.length;
+      }
+      return base;
+    }
+
+    if(state.tieMode==="split"){
+      return base / picks.length;
+    }
+    if(state.tieMode==="full"){
+      return base; // everyone gets full
+    }
+    if(state.tieMode==="carry"){
+      if(picks.length>1){
+        // nobody earns this hole; pot increases handled elsewhere
+        return 0; // for display we count 0 this hole
+      }else{
+        // single winner gets the pot up to this hole
+        // compute pot by replaying up to this hole for this medal
+        let pot = base;
+        for(let h=1; h<=hole; h++){
+          const s = state.selections[h];
+          if(!s) continue;
+          const pk = (s[medal]||[]);
+          if(pk.length>1) pot += base;
+          else if(pk.length===1) pot = base; // after awarding, pot resets for the NEXT hole
+        }
+        // But the winner at this hole should receive the amount that accumulated BEFORE reset.
+        // So, we need to reconstruct pot_before_award
+        // Re-run but stop one step earlier
+        pot = base;
+        for(let h=1; h<=hole; h++){
+          const s = state.selections[h];
+          if(!s) continue;
+          const pk = (s[medal]||[]);
+          if(h===hole){
+            if(pk.length>1) return 0;
+            else return pot; // award current pot then reset (next hole)
+          }else{
+            if(pk.length>1) pot += base;
+            else if(pk.length===1) pot = base;
+          }
+        }
+      }
+    }
+    return 0;
+  }
+
+  function renderScore(){
+    const totals = {};
+    const medalTotals = {gold:{},silver:{},bronze:{},iron:{}};
+    state.players.forEach(p=>{ totals[p.id]=0; ["gold","silver","bronze","iron"].forEach(m=>medalTotals[m][p.id]=0); });
+
+    for(let h=1; h<=state.holeCount; h++){
+      ["gold","silver","bronze","iron"].forEach(m=>{
+        const pts = medalPointsForHole(m,h);
+        const picks = (state.selections[h]?.[m]||[]);
+        if(pts===null || picks.length===0) return;
+        if(state.tieMode==="carry" && m!=="iron" && picks.length>1){
+          // carry-over tie: no points awarded
+          return;
+        }
+        picks.forEach(pid=>{
+          totals[pid] += pts;
+          medalTotals[m][pid] += pts;
+        });
+      });
+    }
+
+    const tbody = $("#scoreTable tbody");
+    tbody.innerHTML = "";
+    state.players.forEach(p=>{
+      const tr = document.createElement("tr");
+      const g = medalTotals.gold[p.id] || 0;
+      const s = medalTotals.silver[p.id] || 0;
+      const b = medalTotals.bronze[p.id] || 0;
+      const i = medalTotals.iron[p.id] || 0;
+      const sum = +(g+s+b+i).toFixed(2);
+      tr.innerHTML = `
+        <td><span class="pill" style="--dot:${p.color}"><span class="name">${p.name}</span></span></td>
+        <td>${g.toFixed(2)}</td>
+        <td>${s.toFixed(2)}</td>
+        <td>${b.toFixed(2)}</td>
+        <td>${i.toFixed(2)}</td>
+        <td class="total">${sum.toFixed(2)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // ranking
+    const rankData = state.players.map(p=>({name:p.name,color:p.color,id:p.id,total:+(totals[p.id]||0).toFixed(2)}));
+    rankData.sort((a,b)=>b.total - a.total);
+    const ol = $("#rankingList");
+    ol.innerHTML = "";
+    rankData.forEach(r=>{
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="pill" style="--dot:${r.color}"><span class="name">${r.name}</span></span> — <strong>${r.total.toFixed(2)}</strong>`;
+      ol.appendChild(li);
+    });
+
+    updatePotView();
+  }
+
+  function updatePotView(){
+    $("#carryStatus").textContent = state.tieMode==="split"?"均等割り":(state.tieMode==="carry"?"キャリーオーバー":"フルポイント");
+    const pot = {...state.points};
+    if(state.tieMode==="carry"){
+      // compute "current pot" by replaying
+      let pots={gold:pot.gold,silver:pot.silver,bronze:pot.bronze};
+      for(let h=1; h<=state.holeCount; h++){
+        const s = state.selections[h];
+        if(!s) continue;
+        ["gold","silver","bronze"].forEach(m=>{
+          const picks=(s[m]||[]);
+          if(picks.length>1) pots[m] += pot[m];
+          else if(picks.length===1) pots[m] = pot[m];
+        });
+      }
+      $("#potGold").textContent = pots.gold.toFixed(2);
+      $("#potSilver").textContent = pots.silver.toFixed(2);
+      $("#potBronze").textContent = pots.bronze.toFixed(2);
+    }else{
+      $("#potGold").textContent = pot.gold.toFixed(2);
+      $("#potSilver").textContent = pot.silver.toFixed(2);
+      $("#potBronze").textContent = pot.bronze.toFixed(2);
+    }
+  }
+
+  function build(){
+    renderPlayers();
+    $("#holeCount").value = state.holeCount;
+    $("#ptGold").value = state.points.gold;
+    $("#ptSilver").value = state.points.silver;
+    $("#ptBronze").value = state.points.bronze;
+    $("#ptIron").value = state.points.iron;
+    $$("input[name='tieMode']").forEach(r=>{ r.checked = (r.value===state.tieMode); });
+    renderHoles();
+    renderScore();
+  }
+
+  // events
+  $("#addPlayer").addEventListener("click",()=>{
+    if(state.players.length>=6){ alert("最大6名までです。"); return; }
+    state.players.push({id:crypto.randomUUID(), name:String.fromCharCode(65+state.players.length), color:randomColor()});
+    save(); renderPlayers(); renderHoles(); renderScore();
+  });
+  $("#shuffleColors").addEventListener("click",()=>{
+    state.players = state.players.map(p=>({...p,color:randomColor()})); save(); renderPlayers(); renderHoles(); renderScore();
+  });
+  $("#applySettings").addEventListener("click",()=>{
+    applySettingsFromUI(); renderHoles(); renderScore();
+  });
+  $("#resetAll").addEventListener("click",()=>{
+    if(!confirm("本当に全ての入力を消去しますか？")) return;
+    state.selections = {};
+    state.pots = {gold:state.points.gold, silver:state.points.silver, bronze:state.points.bronze};
+    save(); renderHoles(); renderScore();
+  });
+  $("#exportCsv").addEventListener("click",()=>{
+    // create CSV: header per hole and medal
+    const players = state.players;
+    const headers = ["Player","Gold","Silver","Bronze","Iron","Total"];
+    // compute totals again
+    const totals = {};
+    const medalTotals = {gold:{},silver:{},bronze:{},iron:{}};
+    players.forEach(p=>{ totals[p.id]=0; ["gold","silver","bronze","iron"].forEach(m=>medalTotals[m][p.id]=0); });
+    for(let h=1; h<=state.holeCount; h++){
+      ["gold","silver","bronze","iron"].forEach(m=>{
+        const pts = medalPointsForHole(m,h);
+        const picks = (state.selections[h]?.[m]||[]);
+        if(pts===null || picks.length===0) return;
+        if(state.tieMode==="carry" && m!=="iron" && picks.length>1) return;
+        picks.forEach(pid=>{
+          totals[pid] += pts;
+          medalTotals[m][pid] += pts;
+        });
+      });
+    }
+    const rows = [headers.join(",")];
+    players.forEach(p=>{
+      const g = (medalTotals.gold[p.id]||0).toFixed(2);
+      const s = (medalTotals.silver[p.id]||0).toFixed(2);
+      const b = (medalTotals.bronze[p.id]||0).toFixed(2);
+      const i = (medalTotals.iron[p.id]||0).toFixed(2);
+      const sum = (+g + +s + +b + +i).toFixed(2);
+      rows.push([p.name,g,s,b,i,sum].join(","));
+    });
+    const blob = new Blob([rows.join("\n")], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "olympic_scores.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  $("#clearStorage").addEventListener("click",()=>{
+    if(!confirm("この端末の保存データ（自動保存）を削除しますか？")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    alert("削除しました。ページをリロードすると初期状態になります。");
+  });
+
+  // init
+  load();
+  build();
+})();
+</script>
+</body>
+</html>
